@@ -12,7 +12,7 @@ HERE = Path(__file__).parent
 HIDDEN = [100, 100]  # 2x100
 LEARNING_RATES = [0.001, 0.01, 0.1, 1]
 BATCHES = {'SGD (1)': 1, 'Mini-batch (16)': 16, 'Full batch': None}  # None = all training data
-N_EPOCHS = 200      # SGD (batch 1) is by far the slowest: hours
+N_EPOCHS = 100      # SGD (batch 1) is by far the slowest: hours
 TARGET_ACC = 0.85
 
 

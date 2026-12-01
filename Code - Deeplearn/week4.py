@@ -1,9 +1,8 @@
 """Week 4: compare learning rate x batch size on a 2x100 MLP (config from layer_week3.py)."""
+import json
 import time
 from pathlib import Path
 
-import matplotlib
-matplotlib.use('Agg')  # save graphs to file, no window
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -101,6 +100,15 @@ def print_table(title, results, cell):
         print(f'{name:<18}' + ''.join(f'{cell(results[name, a]):>13}' for a in LEARNING_RATES))
 
 
+def print_comparison(results):
+    """Every run in one table, best accuracy first."""
+    print('\n5) All runs compared (best accuracy first)')
+    print(f"{'Batch':<18}{'alpha':>7}{'Accuracy':>11}{'Final loss':>12}{'Curve':>13}{'Epochs':>8}{'Time (s)':>11}")
+    for (name, alpha), r in sorted(results.items(), key=lambda kv: -kv[1]['acc']):
+        print(f"{name:<18}{alpha:>7}{r['acc']:>11.2%}{r['losses'][-1]:>12.4f}{loss_trend(r['losses']):>13}"
+              f"{str(r['epochs'] or f'>{N_EPOCHS}'):>8}{r['time']:>11.1f}")
+
+
 def main():
     data = pd.read_csv(HERE / 'train.csv')
     y = data['label'].to_numpy()
@@ -108,13 +116,20 @@ def main():
     x_train, x_val, Y, Y_val = train_test_split(x, y, test_size=0.1, random_state=42, stratify=y)
     X, X_val = x_train.T, x_val.T
 
+    # each finished run is saved, so stopping and starting again does not lose hours of work
+    cache = HERE / 'week4_results.json'
+    saved = json.loads(cache.read_text()) if cache.exists() else {}
     results = {}
     for name, batch in reversed(BATCHES.items()):  # fastest first
         for alpha in LEARNING_RATES:
-            print(f'--- {name}, alpha={alpha} ---', flush=True)
-            np.random.seed(42)  # same initial weights for every pair
-            results[name, alpha] = NeuralNet(HIDDEN).fit(
-                X, Y, X_val, Y_val, alpha, batch or X.shape[1], N_EPOCHS)
+            key = f'{name}|{alpha}|{N_EPOCHS}'
+            if key not in saved:
+                print(f'--- {name}, alpha={alpha} ---', flush=True)
+                np.random.seed(42)  # same initial weights for every pair
+                saved[key] = NeuralNet(HIDDEN).fit(
+                    X, Y, X_val, Y_val, alpha, batch or X.shape[1], N_EPOCHS)
+                cache.write_text(json.dumps(saved))
+            results[name, alpha] = saved[key]
 
     print(f'\nModel {len(HIDDEN)}x{HIDDEN[0]}, {N_EPOCHS} epochs, train {X.shape[1]}, validation {X_val.shape[1]}')
     print_table('1) Accuracy (validation)', results, lambda r: f"{r['acc']:.2%}")
@@ -123,6 +138,8 @@ def main():
     print_table(f'3) Epochs to reach {TARGET_ACC:.0%} accuracy', results,
                 lambda r: str(r['epochs'] or f'>{N_EPOCHS}'))
     print_table('4) Training time (seconds)', results, lambda r: f"{r['time']:.2f}")
+
+    print_comparison(results)
 
     fig, axes = plt.subplots(1, len(BATCHES), figsize=(15, 4.5))
     for ax, name in zip(axes, BATCHES):
@@ -133,6 +150,7 @@ def main():
     fig.tight_layout()
     fig.savefig(HERE / 'loss_curves.png', dpi=150)
     print(f"\nLoss graph saved: {HERE / 'loss_curves.png'}")
+    plt.show()
 
 
 if __name__ == '__main__':

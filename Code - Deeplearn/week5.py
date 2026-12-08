@@ -13,7 +13,7 @@ HERE = Path(__file__).parent
 HIDDEN = [100, 100]  # 2x100
 LEARNING_RATES = [0.001, 0.01, 0.1]
 BATCH = 32
-N_EPOCHS = 100
+N_EPOCHS = 20
 TARGET_ACC = 0.90
 CHECK_EVERY = 50  # steps between accuracy checks, so "step to 90%" is accurate to 50 steps
 

@@ -1,0 +1,3 @@
+﻿--- SGD, alpha=0.001 ---
+  epoch 5   loss 1.7740 val_acc 0.5148 time 20.0s
+  epoch 10  loss 1.3468 val_acc 0.6898 time 41.1s

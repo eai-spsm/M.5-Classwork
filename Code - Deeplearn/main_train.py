@@ -5,14 +5,16 @@ from sklearn.model_selection import train_test_split
 
 # ========== 1. BASIC PARAMETERS ==========
 TRAIN_FILE = "C:/Users/LENOVO/Documents/Lieutenant Hecker/Primary Data/AI/Coding/Org - m5/Code - Deeplearn/train.csv"
-ACTIVATION = "relu"   # hidden layer function: "relu", "leaky_relu", "sigmoid" or "tanh"
+ACTIVATION = "leaky_relu"   # hidden layer function: "relu", "leaky_relu", "sigmoid" or "tanh"
 
-# Good starting values (tested on this file: 20 epochs, one run each):
+# Good starting values (tested on this file with OPTIMIZER "sgd": 20 epochs, one run each):
 #   ACTIVATION     LEARNING_RATE   BATCH_SIZE   hidden layers   validation
 #   "relu"         0.1             32           1 x 10 nodes    91%
 #   "leaky_relu"   0.1             32           1 x 10 nodes    91%
 #   "sigmoid"      0.1 to 0.5      32 to 128    1 x 10 nodes    91-92%
 #   "tanh"         0.1 to 1        32 to 128    1 x 10 nodes    91%
+# Set now: leaky_relu + adam, rate 0.001, batch 32 = 93% after 20 epochs.
+# adam and momentum need a smaller rate than sgd (adam: 0.001 to 0.01).
 # Bad: relu with rate 1 and batch 32 (40%), sigmoid with rate 0.01 and batch 128 (72%).
 # Layers: this file is fixed at 1 hidden layer of 10 nodes, it is not a setting.
 # More nodes or layers need code changes (see layer_week3.py).
@@ -26,8 +28,9 @@ ACTIVATION = "relu"   # hidden layer function: "relu", "leaky_relu", "sigmoid" o
 #     forever ("dead relu"). lower the rate, or use leaky_relu.
 #   - sigmoid / tanh: slope is almost 0 when score is very big or very small, so
 #     they learn slowly, more so with many layers. sigmoid usually the slowest.
-LEARNING_RATE = 0.1   # size of each update step
-BATCH_SIZE = 128      # images per update
+OPTIMIZER = "adam"    # how weights get updated: "sgd", "momentum" or "adam"
+LEARNING_RATE = 0.001 # size of each update step
+BATCH_SIZE = 32       # images per update
 EPOCHS = 100          # times we go through all training images
 
 
@@ -91,6 +94,32 @@ def predict(x, W1, b1, W2, b2):
     return np.argmax(A2, axis=0)     # digit with highest probability
 
 
+# one update of one weight table. name tells which memory belongs to it
+memory = {}
+
+def step(name, weight, slope):
+    if OPTIMIZER == "sgd":
+        return weight - LEARNING_RATE * slope       # straight down the slope
+
+    speed, size, count = memory.get(name, (0, 0, 0))   # all start at 0
+
+    if OPTIMIZER == "momentum":
+        speed = 0.9 * speed + slope                 # keep 90% of old speed
+        memory[name] = (speed, size, count)
+        return weight - LEARNING_RATE * speed
+
+    if OPTIMIZER == "adam":
+        count = count + 1                           # number of updates so far
+        speed = 0.9 * speed + 0.1 * slope           # average slope
+        size = 0.999 * size + 0.001 * slope ** 2    # average slope squared
+        memory[name] = (speed, size, count)
+        speed_fix = speed / (1 - 0.9 ** count)      # fix for starting at 0
+        size_fix = size / (1 - 0.999 ** count)
+        return weight - LEARNING_RATE * speed_fix / (np.sqrt(size_fix) + 1e-8)
+
+    raise ValueError("unknown OPTIMIZER: " + OPTIMIZER)
+
+
 def update(x, y, W1, b1, W2, b2):
     m = len(y)                       # number of images in this batch
     Z1, A1, A2 = forward(x, W1, b1, W2, b2)
@@ -103,11 +132,11 @@ def update(x, y, W1, b1, W2, b2):
     dW1 = np.dot(dZ1, x.T) / m               # slope of W1
     db1 = np.sum(dZ1) / m                    # slope of b1
 
-    # gradient descent: step the opposite way
-    W1 = W1 - LEARNING_RATE * dW1
-    b1 = b1 - LEARNING_RATE * db1
-    W2 = W2 - LEARNING_RATE * dW2
-    b2 = b2 - LEARNING_RATE * db2
+    # step the opposite way, how depends on OPTIMIZER
+    W1 = step("W1", W1, dW1)
+    b1 = step("b1", b1, db1)
+    W2 = step("W2", W2, dW2)
+    b2 = step("b2", b2, db2)
     return W1, b1, W2, b2
 
 
@@ -166,7 +195,7 @@ for epoch in range(1, EPOCHS + 1):        # epoch = current round
 # --- check on validation data ---
 guess_val = predict(x_val, W1, b1, W2, b2)     # model guess for each validation image
 val_accuracy = np.mean(guess_val == y_val)     # share of correct guesses
-print(f'{ACTIVATION} Validation Accuracy: {val_accuracy}')
+print(f'{ACTIVATION} {OPTIMIZER} Validation Accuracy: {val_accuracy}')
 
 # title shows: true digit [guess]
 titles = [f'{y_val[i]} [{guess_val[i]}]' for i in range(90)]   # text above each image

@@ -154,8 +154,10 @@ def clean_data(data):
             pass                                # rule 1: empty / non-number cell -> drop
         elif pixels[i].min() < 0 or pixels[i].max() > 255:
             pass                                # rule 2: pixel not 0 to 255 -> drop
+        elif (pixels[i] % 1 != 0).any():
+            pass                                # rule 3: pixel not a whole number (e.g. 127.5) -> drop
         elif labels[i] not in range(10):
-            pass                                # rule 3: answer not digit 0 to 9 -> drop
+            pass                                # rule 4: answer not digit 0 to 9 -> drop
         else:
             keep.append(i)                      # row is good
 
@@ -231,3 +233,4 @@ print(f'{ACTIVATION} {OPTIMIZER} Validation Accuracy: {val_accuracy}')
 titles = [f'{y_val[i]} [{guess_val[i]}]' for i in range(90)]   # text above each image
 colors = ['green' if guess_val[i] == y_val[i] else 'red' for i in range(90)]   # green = right, red = wrong
 show_images(x_val, titles, f'validation accuracy = {val_accuracy*100:.0f} %', colors)
+ 

@@ -147,6 +147,33 @@ def print_table(title, results, cell):
         print(f'{name:<18}' + ''.join(f'{cell(results[name, a]):>12}' for a in LEARNING_RATES))
 
 
+def plot_summary(results):
+    """The four result tables as grouped bar charts. A missing bar is marked n/a (90% not reached)."""
+    charts = [('Validation accuracy (%)', lambda r: r['acc'] * 100, '%.2f', 'linear'),
+              (f'Steps to reach {TARGET_ACC:.0%}', lambda r: r['step_to_target'], '%d', 'log'),
+              (f'Seconds to reach {TARGET_ACC:.0%}', lambda r: r['time_to_target'], '%.2f', 'log'),
+              ('Total training time (s)', lambda r: r['time'], '%.1f', 'linear')]
+    x = np.arange(len(LEARNING_RATES))
+    fig, axes = plt.subplots(2, 2, figsize=(14, 9))
+    for ax, (title, value, fmt, scale) in zip(axes.flat, charts):
+        for i, name in enumerate(OPTIMIZERS):
+            values = [value(results[name, a]) for a in LEARNING_RATES]
+            pos = x + (i - 1) * 0.27
+            bars = ax.bar(pos, [np.nan if v is None else v for v in values], 0.27, label=name)
+            ax.bar_label(bars, labels=['' if v is None else fmt % v for v in values], fontsize=8)
+            for p, v in zip(pos, values):
+                if v is None:  # x in data units, y as a fraction of the axis height (works on log scale)
+                    ax.text(p, 0.02, 'n/a', ha='center', fontsize=8, transform=ax.get_xaxis_transform())
+        ax.set(title=title, xlabel='alpha', yscale=scale)
+        ax.set_xticks(x, LEARNING_RATES)
+        ax.set_xlim(-0.5, len(x) - 0.5)  # NaN bars don't autoscale, keeps n/a inside the axes
+        ax.margins(y=0.15)
+        ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(HERE / 'week5_summary.png', dpi=150)
+    print(f"Summary graph saved: {HERE / 'week5_summary.png'}")
+
+
 def main():
     check_optimizers()
     data = pd.read_csv(HERE / 'train.csv')
@@ -181,6 +208,7 @@ def main():
     fig.tight_layout()
     fig.savefig(HERE / 'week5_loss.png', dpi=150)
     print(f"\nLoss graph saved: {HERE / 'week5_loss.png'}")
+    plot_summary(results)
 
 
 if __name__ == '__main__':

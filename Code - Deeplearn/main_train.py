@@ -1,10 +1,11 @@
+import os
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 
 # ========== 1. BASIC PARAMETERS ==========
-TRAIN_FILE = "C:/Users/LENOVO/Documents/Lieutenant Hecker/Primary Data/AI/Coding/Org - m5/Code - Deeplearn/train.csv"
+TRAIN_FILE = "M.5-Classwork/Code - Deeplearn/train.csv"   # train.csv next to this script
 ACTIVATION = "leaky_relu"   # hidden layer function: "relu", "leaky_relu", "sigmoid" or "tanh"
 
 # Good starting values (tested on this file with OPTIMIZER "sgd": 20 epochs, one run each):
@@ -32,6 +33,7 @@ OPTIMIZER = "adam"    # how weights get updated: "sgd", "momentum" or "adam"
 LEARNING_RATE = 0.001 # size of each update step
 BATCH_SIZE = 32       # images per update
 EPOCHS = 100          # times we go through all training images
+CLEAN_DATA = True     # True = drop bad rows (see clean_data), False = use the file as it is
 
 
 # ========== 2. FUNCTIONS ==========
@@ -140,13 +142,37 @@ def update(x, y, W1, b1, W2, b2):
     return W1, b1, W2, b2
 
 
-def show_images(x, titles, main_title):
+# drops rows that are not valid. remove a rule = delete its line, remove all = CLEAN_DATA False
+def clean_data(data):
+    pixel_cols = data.columns.drop('label')
+    pixels = data[pixel_cols].apply(pd.to_numeric, errors='coerce').values   # text -> NaN
+    labels = pd.to_numeric(data['label'], errors='coerce').values
+
+    keep = []                                   # row numbers that pass every check
+    for i in range(len(data)):                  # i = current row
+        if np.isnan(pixels[i]).any() or np.isnan(labels[i]):
+            pass                                # rule 1: empty / non-number cell -> drop
+        elif pixels[i].min() < 0 or pixels[i].max() > 255:
+            pass                                # rule 2: pixel not 0 to 255 -> drop
+        elif labels[i] not in range(10):
+            pass                                # rule 3: answer not digit 0 to 9 -> drop
+        else:
+            keep.append(i)                      # row is good
+
+    clean = data.iloc[keep].reset_index(drop=True)
+    clean[pixel_cols] = pixels[keep]
+    clean['label'] = labels[keep].astype(int)
+    print(f'clean_data: removed {len(data) - len(clean)} of {len(data)} rows')
+    return clean
+
+
+def show_images(x, titles, main_title, colors):
     # x = images to draw, titles = text above each image, main_title = text at top
     plt.figure(figsize=(10, 9))
     for i in range(90):              # i = image number
         plt.subplot(9, 10, i + 1)    # 9 rows, 10 columns
         plt.imshow(x[:, i].reshape(28, 28), cmap='gray')
-        plt.title(titles[i], fontsize=8)
+        plt.title(titles[i], fontsize=8, color=colors[i])
         plt.axis('off')
     plt.suptitle(main_title)
     plt.tight_layout()
@@ -157,6 +183,8 @@ def show_images(x, titles, main_title):
 
 # --- load data ---
 data = pd.read_csv(TRAIN_FILE)# whole table: label + 784 pixels
+if CLEAN_DATA:
+    data = clean_data(data)
 y = data['label']                                       # answers
 x = data.drop('label', axis=1) / 255.0                  # pixels, from 0-255 to 0-1
 
@@ -189,8 +217,10 @@ for epoch in range(1, EPOCHS + 1):        # epoch = current round
         W1, b1, W2, b2 = update(x_train[:, pick], y_train[pick], W1, b1, W2, b2)
 
     if epoch % 10 == 0:
-        accuracy = np.mean(predict(x_train, W1, b1, W2, b2) == y_train)   # share of correct guesses
-        print(f'Epoch: {epoch} Accuracy: {accuracy}')
+        Z1, A1, A2 = forward(x_train, W1, b1, W2, b2)
+        accuracy = np.mean(np.argmax(A2, axis=0) == y_train)   # share of correct guesses
+        loss = -np.mean(np.log(A2[y_train, np.arange(m)] + 1e-12))   # how wrong, lower = better
+        print(f'Epoch: {epoch} Loss: {loss:.4f} Accuracy: {accuracy}')
 
 # --- check on validation data ---
 guess_val = predict(x_val, W1, b1, W2, b2)     # model guess for each validation image
@@ -199,4 +229,5 @@ print(f'{ACTIVATION} {OPTIMIZER} Validation Accuracy: {val_accuracy}')
 
 # title shows: true digit [guess]
 titles = [f'{y_val[i]} [{guess_val[i]}]' for i in range(90)]   # text above each image
-show_images(x_val, titles, f'validation accuracy = {val_accuracy*100:.0f} %')
+colors = ['green' if guess_val[i] == y_val[i] else 'red' for i in range(90)]   # green = right, red = wrong
+show_images(x_val, titles, f'validation accuracy = {val_accuracy*100:.0f} %', colors)

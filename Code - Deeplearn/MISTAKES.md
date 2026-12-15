@@ -5,7 +5,8 @@ The data is handwritten **Thai digits** (๐ to ๙), 28x28 pixels, dark ink on 
 | File | What it is |
 |---|---|
 | `dataset.csv` | The original assigned file, unchanged |
-| `dataset2.csv` | The file we use: blank row removed, `three` changed to `3`, `' 7 '` changed to `7` |
+| `dataset2.csv` | The file we use: cleaned copy of `dataset.csv` (656 rows) |
+| `dataset - Copy.csv` | In-between copy with only part of the cleanup, not used |
 | `final.py` | The old preset, with its mistakes |
 | `final2.py` | Fixed version, fixes marked `# FIXED n:`, reads `dataset2.csv` |
 
@@ -52,16 +53,19 @@ Line numbers count the header as line 1.
 
 The `' 7 '` rows are the hardest trap. The spaces disappear when the value is converted to a
 number, so the rows pass every check and train the model with the wrong answer.
-`dataset2.csv` still labels them `7` (row numbers 505 and 676). We have not changed them.
+In `dataset2.csv` they are corrected to `2` (row numbers 505 and 676).
 
-### Rows left after cleaning
+### How `dataset2.csv` was cleaned
 
-| File | Rows | Invalid | Repeated | Used |
-|---|---|---|---|---|
-| `dataset.csv` | 721 | 47 | 19 | 655 |
-| `dataset2.csv` | 720 | 45 | 19 | 656 |
+| Step | Rows |
+|---|---|
+| `dataset.csv` | 721 |
+| Remove the blank row | 720 |
+| Remove rows with a bad pixel or label (`three` is kept as `3`) | 675 |
+| Remove repeated rows | 656 |
 
-There are 20 repeated rows, but one of them is already removed as invalid.
+The two `' 7 '` labels are changed to `2`. Pixel values are not edited, and row numbers in the first
+column are the same as in `dataset.csv`, so a row can be traced back.
 
 ## 2. Mistakes in the old preset (`final.py`)
 
